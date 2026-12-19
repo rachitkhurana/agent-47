@@ -3,7 +3,7 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 const R = new URL('../renders/', import.meta.url).pathname, b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 800 } }), errs = new Set(); p.on('pageerror', (e) => errs.add(String(e))); p.on('console', (m) => ['error', 'warning'].includes(m.type()) && errs.add(m.text().slice(0, 600)));
-const t0 = Date.now(); await p.goto((process.env.URL || 'http://127.0.0.1:4747/')); await p.waitForFunction(() => window.agent47, null, { timeout: 60000 }); console.log('loaded in', Date.now() - t0, 'ms; solid cells', await p.evaluate(() => agent47.reach.solid.cells));
+const t0 = Date.now(); await p.goto((process.env.URL || 'http://127.0.0.1:4747/') + '?plain'); await p.waitForFunction(() => window.agent47, null, { timeout: 60000 }); console.log('loaded in', Date.now() - t0, 'ms; solid cells', await p.evaluate(() => agent47.reach.solid.cells));
 const setup = fs.readFileSync(new URL('./reach-test.mjs', import.meta.url), 'utf8').match(/await p\.evaluate\(\(\) => \{\n([\s\S]*?)\n\}\);/)[1]; await p.evaluate(setup);
 const CASES = { poke: ['right', true, [[0.02, 0.05, 0.12], [0, 0.04, -0.06]], 700], slap: ['right', false, [[0.02, 0.05, 0.12], [0, 0.05, -0.1]], 150], across: ['right', true, [[0.12, 0.05, 0.0], [-0.12, 0.05, 0.0]], 900], 'across fast': ['right', true, [[0.12, 0.05, 0.01], [-0.12, 0.05, 0.01]], 200], 'open across': ['left', false, [[-0.13, 0.07, 0.0], [0.13, 0.07, 0.0]], 900], down: ['right', true, [[0.0, 0.16, 0.0], [0, 0.02, 0.0]], 600] };
 for (const [name, [side, point, path, ms]] of Object.entries(CASES)) {

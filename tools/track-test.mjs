@@ -3,7 +3,7 @@ import { chromium } from 'playwright';
 const R = new URL('../renders/', import.meta.url).pathname, b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu'] }), p = await b.newPage({ viewport: { width: 1280, height: 800 } });
 p.on('pageerror', (e) => console.log('ERR', String(e).slice(0, 300)));
 await p.addInitScript(() => { navigator.mediaDevices.getUserMedia = async (c) => { const { makeCam } = await import('/tools/fake-cam.js'); window.cam = await makeCam(c.video.width?.ideal || c.video.width || 640, c.video.height?.ideal || c.video.height || 480); return cam.stream(); }; });
-await p.goto((process.env.URL || 'http://127.0.0.1:4747/') + (process.env.CPU ? '?cpu' : '')); await p.waitForFunction(() => window.agent47); await p.click('[data-sense=camera]'); await p.waitForFunction(() => !document.querySelector('[data-sense=camera]').disabled && window.cam, null, { timeout: 60000 });
+await p.goto((process.env.URL || 'http://127.0.0.1:4747/') + '?plain' + (process.env.CPU ? '&cpu' : '')); await p.waitForFunction(() => window.agent47); await p.click('[data-sense=camera]'); await p.waitForFunction(() => !document.querySelector('[data-sense=camera]').disabled && window.cam, null, { timeout: 60000 });
 const moves = process.argv.slice(2).length ? process.argv.slice(2) : ['still', 'sway', 'fast', 'reach', 'poke', 'farpoke', 'curl'];
 console.log('move      seen   updates/s  lag ms  place err mm  depth err mm  shake mm  finger err deg');
 for (const m of moves) {

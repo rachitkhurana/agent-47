@@ -3,7 +3,7 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 const R = new URL('../renders/', import.meta.url).pathname, b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 800 } }), errs = new Set(); p.on('pageerror', (e) => errs.add(String(e.stack))); p.on('console', (m) => ['error', 'warning'].includes(m.type()) && errs.add(m.text().slice(0, 600)));
-await p.goto((process.env.URL || 'http://127.0.0.1:4747/')); await p.waitForFunction(() => window.agent47, null, { timeout: 60000 });
+await p.goto((process.env.URL || 'http://127.0.0.1:4747/') + '?plain'); await p.waitForFunction(() => window.agent47, null, { timeout: 60000 });
 const setup = fs.readFileSync(new URL('./reach-test.mjs', import.meta.url), 'utf8').match(/await p\.evaluate\(\(\) => \{\n([\s\S]*?)\n\}\);/)[1]; await p.evaluate(setup);
 await p.evaluate(() => {
   const { reach, life } = agent47; window.seen = []; window.modes = []; let m = '', t0 = performance.now(); window.worst = { slip: 0, stretch: 0, jump: 0 }; let last = null;

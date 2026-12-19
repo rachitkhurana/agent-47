@@ -2,7 +2,7 @@
 import { chromium } from 'playwright';
 const R = new URL('../renders/', import.meta.url).pathname, b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 800 } }), errs = new Set(); p.on('pageerror', (e) => errs.add(String(e))); p.on('console', (m) => ['error', 'warning'].includes(m.type()) && errs.add(m.text().slice(0, 600)));
-await p.goto((process.env.URL || 'http://127.0.0.1:4747/')); await p.waitForFunction(() => window.agent47, null, { timeout: 60000 });
+await p.goto((process.env.URL || 'http://127.0.0.1:4747/') + '?plain'); await p.waitForFunction(() => window.agent47, null, { timeout: 60000 });
 await p.evaluate(() => {
   const { reach, stage, life } = agent47, V = stage.camera.position.constructor, v = (x, y, z) => new V(x, y, z), asp = 4 / 3, F = 1.25; life.auto = false;
   const ids = [['wrist']], bones = (h) => [...h.bones.map((c, f) => (f ? c.slice(1) : c).map((x) => x.n))].flat();

@@ -10,7 +10,7 @@ She is modelled after a real sky-blue budgie, also called Agent 47, and so are h
 
 ## Things to try
 
-Press **Camera**, hold your hand up for a second, then reach slowly towards her.
+Press **Say hello**, hold your hand up for a second, then reach slowly towards her. She gives hints as you go, and forgets them when you close the page.
 
 - **Her beak:** she nibbles your fingertip.
 - **Her head:** she leans into the scratch.
@@ -18,7 +18,7 @@ Press **Camera**, hold your hand up for a second, then reach slowly towards her.
 - **Her lower belly, finger sideways:** she steps on, one foot and then the other. Move slowly and she rides along. Bring her back to the branch and she steps off.
 - **Carry her out of the picture:** she peeks at you till the end, then flies back in.
 
-Wave, smile or give a thumbs up, too. With **Mic** on she hears you talk and whistle. **Sound** turns on her voice.
+Wave, smile or give a thumbs up, too. With the mic on she hears you talk and whistle.
 
 ![She peeks from the edge of the picture](docs/peek.jpg)
 
@@ -43,6 +43,7 @@ npm run dev     # http://127.0.0.1:4747
 | `src/solid.js` | Her mesh as a distance field, so hands can't pass through |
 | `src/reach.js` | Your hand in her world, and what each touch means |
 | `src/feet.js` | Foot placement, climbing, riding, peeking |
+| `src/start.js`, `src/hints.js` | The first screen and the hints beside her |
 | `src/voice.js` | Her synthesised voice |
 | `mind/` | Training a 270M-parameter model to choose her mood and next action |
 

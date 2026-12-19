@@ -7,9 +7,11 @@ import { connect } from './senses.js';
 import { makeReach } from './reach.js';
 import { SONGS } from './voice.js';
 import { makeViewfinder } from './viewfinder.js';
+import { makeAside, openStart } from './start.js';
+import { makeHints } from './hints.js';
 
 const stage = makeStage(document.querySelector('#c')), { scene, camera, renderer, controls } = stage;
-const told = document.querySelector('#status'), { bird } = await loadBird(scene, undefined, (k) => (told.textContent = k < 1 ? `Waking her up ${Math.round(k * 100)}%` : 'Waking her up')), life = new Life(makeRig(bird));
+const told = document.querySelector('#go'), { bird } = await loadBird(scene, undefined, (k) => (told.textContent = k < 1 ? `Waking her up ${Math.round(k * 100)}%` : 'Waking her up')), life = new Life(makeRig(bird));
 scene.add(await perch());
 look(stage, 'body');
 const voice = life.voice = new Voice(), status = document.querySelector('#status'), say = (t) => (status.textContent = t);
@@ -24,7 +26,7 @@ const where = (f) => {
   return { yaw: facing(tmp), pitch: T.MathUtils.clamp(-Math.atan2(tmp.y, Math.hypot(tmp.x, tmp.z)) / T.MathUtils.DEG2RAD, -20, 25) };
 };
 const reach = await makeReach(stage, life, bird);
-const { sight, hearing } = connect(life, voice, where, say);
+const { sight, hearing } = connect(life, voice, where, say, (id) => hints.did(id));
 sight.onHands = (list, asp, at) => reach.feed(list, asp, performance.now(), at);
 reach.onState = (s, was) => { if (s === 'near' && !was) { life.attention = 1; say('Your hand is near her'); } else if (s) say({ nibble: 'She is nibbling your finger', scritch: 'She loves this', stroke: 'She feels your hand', near: 'Your hand is near her', foot: 'She put her foot on your finger', ride: 'She is on your finger', fly: 'Back to her perch', peek: 'She is peeking at you', away: 'She left with you' }[s]); else { life.attention = 0.75; say('She can see you'); } };
 reach.feet.onBack = () => { say('She came back'); life.later = 'ruffle'; life.do('chirp', SONGS.hello()); life.nextAct = life.t + 0.2; };
@@ -32,26 +34,33 @@ reach.onStroke = () => !voice.busy && life.do('chirp', SONGS.murmur());
 window.agent47 = { reach, life, look: (v) => look(stage, v), stage, voice, sight, hearing, where };
 
 const $ = (s) => document.querySelector(s);
-$('#do').onclick = (e) => { const n = e.target.dataset.do; if (n) { e.target.blur(); n === 'nap' && life.act?.name === 'nap' ? life.wake() : life.do(n); } };
+$('#do').onclick = (e) => { const n = e.target.dataset.do; if (n) { e.target.blur(); n === 'nap' && life.act?.name === 'nap' ? life.wake() : life.do(n); if (n === 'nap') hints.did('nap'); } };
 $('#mood').onclick = (e) => { const m = e.target.dataset.mood; if (m) life.setMood(m); };
 life.onMood = (m) => { for (const b of $('#mood').children) b.setAttribute('aria-pressed', b.dataset.mood === m); };
 $('#view').onclick = (e) => { const v = e.target.dataset.view; if (v) look(stage, v); };
 const finder = makeViewfinder(sight, reach);
 const senses = { camera: sight, mic: hearing, sound: voice }, why = { NotAllowedError: 'was blocked. Allow it in the address bar, then try again', NotFoundError: 'was not found', NotReadableError: 'is in use by another app' };
-$('#senses').onclick = async (e) => {
-  const b = e.target, n = b.dataset.sense; if (!n || b.disabled) return; const on = b.getAttribute('aria-pressed') === 'true', label = b.textContent;
-  if (on) { senses[n].stop(); b.setAttribute('aria-pressed', false); if (n === 'camera') { finder.close(); life.release(); life.mimic = 0; } return say(n === 'sound' ? 'Sound off' : `${label} off`); }
-  b.disabled = true; say(n === 'camera' ? 'Starting camera. The video stays on this device' : '');
-  try { await senses[n].start(); b.setAttribute('aria-pressed', true); if (n === 'camera') finder.open(); say({ camera: 'She is looking for you', mic: 'She can hear you', sound: 'Sound on' }[n]); if (n === 'sound') life.do('chirp'); }
+const button = (n) => $(`[data-sense=${n}]`);
+async function turnOn(n, stream) {                                                 // stream: already allowed on the first screen
+  const b = button(n), label = b.textContent; b.disabled = true; if (n === 'camera') say('Starting camera. The video stays on this device');
+  try { if (stream instanceof Error || stream instanceof DOMException) throw stream; await senses[n].start(stream); senses[n].ready = true; b.setAttribute('aria-pressed', true); if (n === 'camera') finder.open(); say({ camera: 'She is looking for you', mic: 'She can hear you', sound: 'Sound on' }[n]); if (n === 'sound') life.do('chirp'); hints.did(n); }
   catch (err) { senses[n].stop(); say(`${label} ${why[err.name] || 'could not start'}`); console.warn(err); }
   b.disabled = false;
-};
-if (new URLSearchParams(location.search).has('mind')) (await import('./mind-panel.js')).openMind(life);
+}
+function turnOff(n) { senses[n].stop(); senses[n].ready = false; button(n).setAttribute('aria-pressed', false); if (n === 'camera') { finder.close(); life.release(); life.mimic = 0; } say(n === 'sound' ? 'Sound off' : `${button(n).textContent} off`); }
+$('#senses').onclick = (e) => { const n = e.target.dataset.sense; if (n && !e.target.disabled) senses[n].ready ? turnOff(n) : turnOn(n); };
+const hints = makeHints({ reach, senses, camera, life }); controls.addEventListener('start', () => hints.did('look')); window.agent47.hints = hints;
+const aside = makeAside(camera), query = new URLSearchParams(location.search), plain = query.has('mind') || query.has('plain');   // ?plain: no first screen or hints, for the tools
+if (query.has('mind')) (await import('./mind-panel.js')).openMind(life);
 for (const h of Object.values(reach.hands)) h.g.visible = true; renderer.render(scene, camera); for (const h of Object.values(reach.hands)) h.g.visible = false;   // prepares the hands now, so she never stutters when yours appears
-document.body.classList.add('ready'); say('');
+document.body.classList.add('ready');
+if (plain) { $('#start').remove(); document.body.classList.add('in'); aside.go(); aside.update(9); }
+else openStart(voice).then(async (got) => {
+  aside.go(); life.attention = 1; life.do('chirp', SONGS.hello()); if (got.sound) await turnOn('sound'); if (got.mic) await turnOn('mic', got.mic); if (got.camera) await turnOn('camera', got.camera); hints.begin();
+});
 
 let last = performance.now();
-renderer.setAnimationLoop((now) => { const dt = Math.min(0.1, (now - last) / 1000); last = now; life.update(dt); controls.update(); reach.update(dt, performance.now()); sight.hands.touching = reach.feel.near < 0.03; renderer.render(scene, camera); });
+renderer.setAnimationLoop((now) => { const dt = Math.min(0.1, (now - last) / 1000); last = now; life.update(dt); controls.update(); aside.update(dt); reach.update(dt, performance.now()); hints.update(); sight.hands.touching = reach.feel.near < 0.03; renderer.render(scene, camera); });
 
 // A worn natural branch, drawn rather than photographed.
 async function perch() {

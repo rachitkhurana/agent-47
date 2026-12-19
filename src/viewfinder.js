@@ -1,10 +1,10 @@
 // Mirrored webcam preview with an optional drawing of what she tracks. Display only: nothing is saved.
-const $ = (s) => document.querySelector(s), pref = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, keep = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } };
+const $ = (s) => document.querySelector(s);
 
 export function makeViewfinder(sight, reach) {
   const box = $('#finder'), frame = $('#frame'), cv = $('#track'), g = cv.getContext('2d'), read = $('#read'), bT = $('#showTrack'), bV = $('#showView'), bH = $('#showHand');
-  let view = pref('a47.view', true), track = pref('a47.track', true), on = false;
-  reach.on = pref('a47.hand', true); bH.onclick = () => { reach.on = !reach.on; keep('a47.hand', reach.on); paint(); };
+  let view = true, track = true, on = false;
+  reach.on = true; bH.onclick = () => { reach.on = !reach.on; paint(); };
   const clear = (t) => { g.clearRect(0, 0, cv.width, cv.height); read.textContent = t; };
   const paint = () => {
     box.hidden = !on; box.classList.toggle('closed', !view); bT.hidden = !view;
@@ -12,8 +12,8 @@ export function makeViewfinder(sight, reach) {
     bH.textContent = reach.on ? 'Hide hand' : 'Show hand';
     cv.hidden = read.hidden = !track; sight.wantPoints = on && view && track; clear('Looking for you');
   };
-  bV.onclick = () => { view = !view; keep('a47.view', view); paint(); };
-  bT.onclick = () => { track = !track; keep('a47.track', track); paint(); };
+  bV.onclick = () => { view = !view; paint(); };
+  bT.onclick = () => { track = !track; paint(); };
 
   sight.onPoints = (pts, f, hands) => {
     if (!sight.wantPoints) return;

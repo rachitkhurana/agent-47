@@ -1,5 +1,6 @@
 import { SONGS } from './voice.js';
 import { Hands } from './hands.js';
+import { ASK } from './start.js';
 import workerUrl from './sight-worker.js?worker&url';
 
 // Sight and hearing. Frames and samples are used once, in memory, and dropped. Nothing is stored or sent.
@@ -7,8 +8,8 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), R = (a, b) => a + Math.r
 
 export class Sight {
   constructor(on) { this.on = on; this.hands = new Hands(on); this.here = false; this.seenAt = -1e9; this.goneAt = performance.now(); this.f = null; }
-  async start() {
-    this.stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, frameRate: 30 }, audio: false });
+  async start(given) {
+    this.stream = given || (await navigator.mediaDevices.getUserMedia({ video: ASK.camera, audio: false }));
     const v = this.video = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = this.stream; await v.play();
     this.stream.getVideoTracks()[0].addEventListener('ended', () => this.on.lost?.());
     const hire = async (start) => {
@@ -50,8 +51,8 @@ export class Sight {
 
 export class Hearing {
   constructor(on, deaf) { this.on = on; this.deaf = deaf; this.floor = -60; this.level = -90; this.talk = 0; this.whistle = []; this.quiet = 0; this.loudAt = -1e9; this.usual = -45; }
-  async start() {
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false }, video: false });
+  async start(given) {
+    this.stream = given || (await navigator.mediaDevices.getUserMedia({ audio: ASK.mic, video: false }));
     const c = this.ctx = new AudioContext(); await c.resume(); const an = this.an = c.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0; c.createMediaStreamSource(this.stream).connect(an);   // not connected to the speakers
     this.td = new Float32Array(2048); this.fd = new Float32Array(1024); this.hz = c.sampleRate / 2048; this.born = performance.now(); this.timer = setInterval(() => this.hear(), 22);
   }
@@ -77,33 +78,34 @@ export class Hearing {
 }
 
 // Turns what she senses into behaviour. `where(face)` gives yaw and pitch towards the person.
-export function connect(life, voice, where, say) {
-  let lastLean = 0, lastSmile = 0, closedFor = 0, pointing = 0, t0 = performance.now(), lonely; const after = (s, f) => setTimeout(f, s * 1000);
+export function connect(life, voice, where, say, did) {
+  let met = false, lastLean = 0, lastSmile = 0, closedFor = 0, pointing = 0, t0 = performance.now(), lonely; const after = (s, f) => setTimeout(f, s * 1000);
   const sing = (name, arg) => life.do('chirp', SONGS[name](arg));
   const idle = () => { clearTimeout(lonely); lonely = setTimeout(() => { if (!sight.here && sight.stream) { life.setMood('sleepy'); lonely = setTimeout(() => !sight.here && sight.stream && life.do('nap'), 60000); } }, 45000); };
   const sight = new Sight({
-    arrive(away) { clearTimeout(lonely); lastSmile = performance.now() - 8000; life.wake(); life.setMood(away > 20 ? 'playful' : 'curious'); life.attention = 0.95; after(0.35, () => sing('hello')); if (away > 20) after(1.8, () => life.do(Math.random() < 0.5 ? 'flap' : 'hop')); after(14, () => sight.here && life.setMood('calm')); after(6, () => (life.attention = 0.75)); say('She can see you'); },
+    arrive(away) { clearTimeout(lonely); lastSmile = performance.now() - 8000; life.wake(); life.setMood(away > 20 ? 'playful' : 'curious'); life.attention = 0.95; after(0.35, () => sing('hello')); if (away > 20) after(1.8, () => life.do(Math.random() < 0.5 ? 'flap' : 'hop')); after(14, () => sight.here && life.setMood('calm')); after(6, () => (life.attention = 0.75)); say('She can see you'); if (met && away > 3) did('away'); met = true; },
     leave() { life.release(); life.mimic = 0; life.setMood('curious'); after(1.2, () => !sight.here && sing('chips')); after(9, () => !sight.here && life.mood === 'curious' && life.setMood('calm')); idle(); say('She is looking for you'); },
     face(f, { rush, near }) {
       const now = performance.now(), dt = (now - t0) / 1000; t0 = now; if (now > pointing) { const w = where(sight.hands.interesting ? sight.hands.spot : f); life.lookAt(w.yaw, w.pitch); life.direct = false; }
       life.mimic = Math.abs(f.roll) > 9 ? clamp(-f.roll * 0.8, -26, 26) : 0;       // mirrors your head tilt
+      if (Math.abs(f.roll) > 14) did('tilt');
       if (rush > 1.45 && now - lastLean > 4000) { lastLean = now; life.do('startle'); voice.on && voice.sing(SONGS.alarm(), 0.02); }
       else if (near > 1.4 && now - lastLean > 9000) { lastLean = now; life.setMood('curious'); life.do('tilt'); }
-      if (f.smile > 0.55 && now - lastSmile > 14000) { lastSmile = now; sing(Math.random() < 0.5 ? 'warble' : 'chips'); }
-      closedFor = f.closed > 0.5 ? closedFor + dt : 0; if (closedFor > 0.7) { closedFor = -6; after(0.5, () => life.slowBlink()); }   // a slow blink gets one back
+      if (f.smile > 0.55 && now - lastSmile > 14000) { lastSmile = now; did('smile'); sing(Math.random() < 0.5 ? 'warble' : 'chips'); }
+      closedFor = f.closed > 0.5 ? closedFor + dt : 0; if (closedFor > 0.7) { closedFor = -6; after(0.5, () => life.slowBlink()); after(1.4, () => did('blink')); }   // a slow blink gets one back
     },
     hand(h) { if (performance.now() > pointing) { const w = where(h.spot); life.lookAt(w.yaw, w.pitch); } },
     rush() { life.do('startle'); voice.on && voice.sing(SONGS.alarm(), 0.02); },
-    wave() { life.wake(); life.attention = 1; life.setMood('playful'); sing('hello'); after(1.1, () => life.do(Math.random() < 0.6 ? 'hop' : 'flap')); after(9, () => { life.attention = 0.75; if (life.mood === 'playful') life.setMood('calm'); }); },
-    thumb() { life.wake(); sing('warble'); },
+    wave() { did('wave'); life.wake(); life.attention = 1; life.setMood('playful'); sing('hello'); after(1.1, () => life.do(Math.random() < 0.6 ? 'hop' : 'flap')); after(9, () => { life.attention = 0.75; if (life.mood === 'playful') life.setMood('calm'); }); },
+    thumb() { did('thumb'); life.wake(); sing('warble'); },
     point(d) { const now = performance.now(), s = sight.hands.spot; if (now > pointing) { life.wake(); life.attention = 1; after(2.6, () => (life.attention = 0.75)); } pointing = now + 1300; const w = where({ x: s.x + d.x * 1.1, y: s.y + d.y * 1.1 }); life.direct = true; life.lookAt(w.yaw, w.pitch); },
     lost() { say('Camera disconnected'); },
   });
   const hearing = new Hearing({
     bang() { life.do('startle'); life.setMood('curious'); life.attention = 1; after(5, () => (life.attention = 0.75)); },
-    whistle(curve) { life.wake(); life.attention = 1; after(R(0.3, 0.6), () => sing('echo', curve)); after(6, () => (life.attention = 0.75)); },
+    whistle(curve) { after(1.6, () => did('whistle')); life.wake(); life.attention = 1; after(R(0.3, 0.6), () => sing('echo', curve)); after(6, () => (life.attention = 0.75)); },
     talk(on, length) {
-      life.attention = on ? 0.97 : 0.75; if (on) { if (life.act?.name === 'nap') life.wake(); if (life.mood === 'sleepy') life.setMood('calm'); life.settle(); }
+      life.attention = on ? 0.97 : 0.75; if (on) { did('talk'); if (life.act?.name === 'nap') life.wake(); if (life.mood === 'sleepy') life.setMood('calm'); life.settle(); }
       else if (Math.random() < 0.65 || length > 4) after(R(0.25, 0.7), () => sing(length > 3 ? 'warble' : 'chips'));
     },
   }, () => voice.busy);
