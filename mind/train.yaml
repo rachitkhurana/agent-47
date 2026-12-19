@@ -1,0 +1,5 @@
+# Starts at 3e-5 and eases down, so the last steps settle instead of wandering.
+lr_schedule:
+  name: cosine_decay
+  warmup: 100
+  arguments: [3.0e-5, 2800, 1.0e-6]

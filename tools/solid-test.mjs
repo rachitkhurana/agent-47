@@ -1,0 +1,18 @@
+// Pushes a simulated hand at and across her, and measures how deep any of its skin goes into hers on every frame.
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+const R = new URL('../renders/', import.meta.url).pathname, b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu'] });
+const p = await b.newPage({ viewport: { width: 1280, height: 800 } }), errs = new Set(); p.on('pageerror', (e) => errs.add(String(e))); p.on('console', (m) => ['error', 'warning'].includes(m.type()) && errs.add(m.text().slice(0, 600)));
+const t0 = Date.now(); await p.goto((process.env.URL || 'http://127.0.0.1:4747/')); await p.waitForFunction(() => window.agent47, null, { timeout: 60000 }); console.log('loaded in', Date.now() - t0, 'ms; solid cells', await p.evaluate(() => agent47.reach.solid.cells));
+const setup = fs.readFileSync(new URL('./reach-test.mjs', import.meta.url), 'utf8').match(/await p\.evaluate\(\(\) => \{\n([\s\S]*?)\n\}\);/)[1]; await p.evaluate(setup);
+const CASES = { poke: ['right', true, [[0.02, 0.05, 0.12], [0, 0.04, -0.06]], 700], slap: ['right', false, [[0.02, 0.05, 0.12], [0, 0.05, -0.1]], 150], across: ['right', true, [[0.12, 0.05, 0.0], [-0.12, 0.05, 0.0]], 900], 'across fast': ['right', true, [[0.12, 0.05, 0.01], [-0.12, 0.05, 0.01]], 200], 'open across': ['left', false, [[-0.13, 0.07, 0.0], [0.13, 0.07, 0.0]], 900], down: ['right', true, [[0.0, 0.16, 0.0], [0, 0.02, 0.0]], 600] };
+for (const [name, [side, point, path, ms]] of Object.entries(CASES)) {
+  const r = await p.evaluate(async ([side, point, path, ms]) => {
+    const { reach, stage } = agent47, h = reach.hands[side], V = v(0, 0, 0).constructor, q = new V(), { camera, controls } = stage; hold(null); await new Promise((ok) => setTimeout(ok, 700)); h.placed = false; reach.touchAt = 0.42; reach.startAt = -1e9; reach.handAt = performance.now(); h.seenAt = performance.now() - 450;
+    const X = v(1, 0, 0), Y = v(0, 1, 0), Z = v(0, 0, 1), t0 = performance.now(), where = () => { const k = Math.min(1, Math.max(0, (performance.now() - t0 - 900) / ms)), c = path[0].map((a, i) => a + (path[1][i] - a) * k); camera.matrixWorld.extractBasis(X, Y, Z); return controls.target.clone().addScaledVector(X, c[0]).addScaledVector(Y, c[1] - controls.target.y).addScaledVector(Z, c[2]); };
+    hold(() => ({ side, point, at: (({ x, y, z }) => [x, y, z])(toCam(where())), noise: 0.6 })); const deep = [], jump = [], cost = []; let last = null; const real = reach.update; reach.update = (...a) => { const s = performance.now(); real(...a); cost.push(performance.now() - s); };
+    await new Promise((ok) => { const f = () => { if (h.on) { let low = 1; for (const k of h.skin) low = Math.min(low, reach.solid.at(q.copy(k.at).add(h.off))); deep.push(-low * 1000); if (last) jump.push(last.distanceTo(h.off) * 1000); last = h.off.clone(); } performance.now() - t0 < 900 + ms + 900 ? requestAnimationFrame(f) : ok(); }; requestAnimationFrame(f); });
+    reach.update = real; const t = h.tips[1].clone().sub(controls.target), want = where().sub(controls.target); cost.sort((a, b) => a - b); return { deepest: +Math.max(...deep).toFixed(2) + ' mm', frames: deep.length, 'biggest step': +Math.max(...jump.slice(20)).toFixed(1) + ' mm', 'tip ended': [X, Y, Z].map((a) => Math.round(t.dot(a) * 1000)).join(), 'hand asked': [X, Y, Z].map((a) => Math.round(want.dot(a) * 1000)).join(), 'cost typical/worst': cost[cost.length >> 1].toFixed(1) + '/' + cost.at(-1).toFixed(1) + ' ms', state: reach.feel.state };
+  }, [side, point, path, ms]); console.log(name.padEnd(12), JSON.stringify(r)); await p.screenshot({ path: `${R}solid-${name.replace(' ', '-')}.png` });
+}
+console.log('problems', [...errs]); await b.close();

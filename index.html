@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Agent 47, a budgie you can hold</title><meta name="description" content="A realistic 3D budgie in your browser. Show her your hand: she nibbles it, climbs on and rides along.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob: ws://127.0.0.1:4747 ws://localhost:4747; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:">
+<style>
+html,body{margin:0;height:100%;background:#b9c9c4;overflow:hidden;font:500 13px/1 -apple-system,system-ui,sans-serif;color:#22322f}
+canvas{display:block;width:100vw;height:100vh;touch-action:none;opacity:0;transition:opacity .6s ease-out}.ready canvas{opacity:1}
+nav{position:fixed;left:0;right:0;bottom:20px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding:0 16px;opacity:0;transition:opacity .25s}.ready nav{opacity:1}
+nav div{display:flex;gap:2px;padding:4px;border-radius:14px;background:#ffffff80;backdrop-filter:blur(14px)}
+button{font:inherit;color:inherit;border:0;border-radius:10px;padding:10px 12px;background:none;cursor:pointer}
+#finder{position:fixed;top:16px;right:16px;width:264px;display:flex;flex-direction:column;gap:8px;align-items:flex-end}#finder[hidden],#finder [hidden]{display:none!important}
+#frame{position:relative;width:100%;overflow:hidden;border-radius:14px;background:#22322f;box-shadow:0 6px 24px #22322f33}.closed #frame{display:none}
+#frame video,#frame canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);opacity:1;transition:none}
+#read{position:absolute;left:8px;bottom:8px;padding:5px 8px;border-radius:8px;background:#0f1a18b3;color:#fff;font-size:12px;font-variant-numeric:tabular-nums}
+#tools{display:flex;gap:2px;padding:4px;border-radius:14px;background:#ffffff80;backdrop-filter:blur(14px)}#tools button{white-space:nowrap;padding:9px 8px;font-size:12px}
+@media(max-width:760px){#finder{width:150px;top:44px}#tools{flex-direction:column;align-items:stretch}}
+#status{position:fixed;top:22px;left:0;right:0;margin:0;text-align:center;pointer-events:none}#senses button[aria-pressed=true]::before{content:'';display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:#2f9e6b}button:disabled{opacity:.5}button:active{transform:scale(.97)}button[aria-pressed=true]{background:#fff}button:focus-visible{outline:2px solid #22322f}
+@media(hover:hover){button:hover{background:#ffffffa0}}@media(max-width:760px){nav div{overflow-x:auto;max-width:100%}}
+</style><canvas id="c" aria-label="Agent 47, a sky-blue budgie on a branch"></canvas>
+<section id="finder" aria-label="Camera view" hidden><div id="frame"><canvas id="track" aria-hidden="true"></canvas><span id="read"></span></div><div id="tools"><button id="showHand">Hide hand</button><button id="showTrack">Hide tracking</button><button id="showView" aria-controls="frame">Hide camera</button></div></section>
+<p id="status" role="status"></p>
+<nav><div id="senses" role="group" aria-label="Senses"><button data-sense="camera" aria-pressed="false">Camera</button><button data-sense="mic" aria-pressed="false">Mic</button><button data-sense="sound" aria-pressed="false">Sound</button></div>
+<div id="mood" role="group" aria-label="Mood"><button data-mood="calm" aria-pressed="true">Calm</button><button data-mood="curious">Curious</button><button data-mood="playful">Playful</button><button data-mood="sleepy">Sleepy</button></div>
+<div id="do" role="group" aria-label="Actions"><button data-do="preen">Preen</button><button data-do="ruffle">Ruffle</button><button data-do="stretch">Stretch</button><button data-do="tilt">Head tilt</button><button data-do="hop">Hop</button><button data-do="flap">Flap</button><button data-do="chirp">Chirp</button><button data-do="nap">Nap</button></div>
+<div id="view" role="group" aria-label="View"><button data-view="body">Body</button><button data-view="face">Face</button><button data-view="left">Side</button><button data-view="back">Back</button></div></nav>
+<script type="module" src="/src/agent47.js"></script></html>

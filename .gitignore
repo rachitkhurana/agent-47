@@ -1,0 +1,9 @@
+node_modules
+dist
+renders
+.DS_Store
+__pycache__
+mind/.venv
+mind/models
+mind/data/set
+mind/data/all.jsonl
