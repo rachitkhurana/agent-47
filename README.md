@@ -24,7 +24,7 @@ Wave, smile or give a thumbs up, too. With the mic on she hears you talk and whi
 
 ## Your camera stays yours
 
-Video and sound are used in memory on your device, then dropped. Nothing is recorded or sent. The page's security policy blocks requests to any other server, and `tools/live-check.mjs` tests that on the real site.
+Video and sound are used in memory on your device, then dropped. Neither is ever recorded or sent. The live site counts visits with Google Analytics (no ads, and no cookies in Europe) and clicks on the link to my portfolio, and tells it nothing about your camera, your mic or what you do with her. The page's security policy blocks requests to any other server, and `tools/live-check.mjs` tests that on the real site.
 
 ## Run it
 

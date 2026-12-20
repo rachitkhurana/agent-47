@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Agent 47, a budgie you can hold</title><meta name="description" content="A realistic 3D budgie in your browser. Show her your hand: she nibbles it, climbs on and rides along.">
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:,"><title>Agent 47, a budgie you can hold</title><meta name="description" content="A realistic 3D budgie in your browser. Show her your hand: she nibbles it, climbs on and rides along.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob: ws://127.0.0.1:4747 ws://localhost:4747; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:">
 <style>
 html,body{margin:0;height:100%;background:#b9c9c4;overflow:hidden;font:500 13px/1 -apple-system,system-ui,sans-serif;color:#22322f}
@@ -11,9 +11,17 @@ button{font:inherit;color:inherit;border:0;border-radius:10px;padding:10px 12px;
 #frame video,#frame canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);opacity:1;transition:none}
 #read{position:absolute;left:8px;bottom:8px;padding:5px 8px;border-radius:8px;background:#0f1a18b3;color:#fff;font-size:12px;font-variant-numeric:tabular-nums}
 #tools{display:flex;gap:2px;padding:4px;border-radius:14px;background:#ffffff80;backdrop-filter:blur(14px)}#tools button{white-space:nowrap;padding:9px 8px;font-size:12px}
-@media(max-width:760px){#finder{width:150px;top:44px}#tools{flex-direction:column;align-items:stretch}}
+@media(max-width:760px){#finder{width:132px}}
 #status{position:fixed;top:22px;left:0;right:0;margin:0;text-align:center;pointer-events:none}#senses button[aria-pressed=true]::before{content:'';display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:#2f9e6b}button:disabled{opacity:.5}button:active{transform:scale(.97)}button[aria-pressed=true]{background:#fff}button:focus-visible{outline:2px solid #22322f}
-@media(hover:hover){button:hover{background:#ffffffa0}}@media(max-width:760px){nav div{overflow-x:auto;max-width:100%}}
+@media(hover:hover){button:hover{background:#ffffffa0}}
+#by{position:fixed;top:12px;left:14px;z-index:2;padding:10px;border-radius:10px;color:inherit;text-decoration:none}#by u{text-underline-offset:3px;text-decoration-color:#22322f66}#by:focus-visible{outline:2px solid #22322f}@media(hover:hover){#by:hover u{text-decoration-color:currentColor}}
+#grip{display:none}#tools[hidden],#tools [hidden]{display:none}
+@media(max-width:760px){
+nav{bottom:0;flex-direction:column;flex-wrap:nowrap;gap:8px;padding:0 12px calc(12px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;background:#dfe8e5d9;backdrop-filter:blur(18px);box-shadow:0 -6px 28px #22322f1f;touch-action:none;user-select:none;-webkit-user-select:none;transition:opacity .25s,transform .38s cubic-bezier(.22,1,.36,1)}nav.drag{transition:none}
+nav div,nav #tools{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;backdrop-filter:none}#do{grid-auto-flow:row;grid-template-columns:repeat(4,1fr)}nav button,nav #tools button{min-height:44px;padding:0 4px;font-size:13px;white-space:nowrap}
+#grip{display:block;width:100%;min-height:26px;padding:0;background:none!important}#grip::before{content:'';display:block;width:38px;height:5px;margin:0 auto;border-radius:3px;background:#22322f59}
+nav>:not(#grip,#senses){opacity:0;transition:opacity .2s}:is(.open nav,nav.drag)>*{opacity:1!important}.open #status{opacity:0}#status{top:auto;bottom:calc(var(--sheet,90px) + 14px);padding:0 24px;line-height:1.35;transition:bottom .38s cubic-bezier(.22,1,.36,1)}}
+@media(prefers-reduced-motion:reduce){nav,#status{transition:none!important}}
 
 #start{position:fixed;inset:0;display:flex;align-items:center;padding:24px max(24px,7vw) 17vh;pointer-events:none;transition:opacity .45s ease-out,transform .45s ease-out}#start.gone{opacity:0;transform:translateY(-10px)}
 #start form{pointer-events:auto;width:min(340px,100%)}#start h1{margin:0 0 12px;font-size:clamp(40px,5vw,64px);line-height:1;font-weight:600;letter-spacing:-.035em}#start p{margin:0;font-size:17px;line-height:1.45;font-weight:400;text-wrap:pretty}
@@ -27,10 +35,10 @@ button{font:inherit;color:inherit;border:0;border-radius:10px;padding:10px 12px;
 <section id="finder" aria-label="Camera view" hidden><div id="frame"><canvas id="track" aria-hidden="true"></canvas><span id="read"></span></div><div id="tools"><button id="showHand">Hide hand</button><button id="showTrack">Hide tracking</button><button id="showView" aria-controls="frame">Hide camera</button></div></section>
 <main id="start"><form><h1>Agent 47</h1><p>A budgie who lives in your browser. Show her your hand and she’ll climb onto your finger.</p>
 <fieldset aria-label="What she can use"><label>Camera<input type="checkbox" role="switch" name="camera" checked><small>So she can see your hand and face</small></label><label>Mic<input type="checkbox" role="switch" name="mic" checked><small>So she can hear you talk and whistle</small></label><label>Sound<input type="checkbox" role="switch" name="sound" checked><small>So you can hear her</small></label></fieldset>
-<button id="go" disabled>Waking her up</button><p class="note">Nothing is recorded or sent anywhere.</p></form></main>
-<p id="status" role="status"></p><div id="hint" aria-live="polite"><b></b><span></span></div>
+<button id="go" disabled>Waking her up</button><p class="note">Your camera and mic stay on this device. Google Analytics counts visits.</p></form></main>
+<a id="by" href="https://rachitkay.com" target="_blank" rel="noopener">Made by <u>rachitkay.com</u></a><p id="status" role="status"></p><div id="hint" aria-live="polite"><b></b><span></span></div>
 <script>const lost=()=>{if(!document.body.classList.contains('ready'))document.querySelector('#go').textContent='She couldn’t load. Refresh to try again'};addEventListener('error',lost);addEventListener('unhandledrejection',lost)</script>
-<nav><div id="senses" role="group" aria-label="Senses"><button data-sense="camera" aria-pressed="false">Camera</button><button data-sense="mic" aria-pressed="false">Mic</button><button data-sense="sound" aria-pressed="false">Sound</button></div>
+<nav><button id="grip" aria-expanded="false" aria-label="Show all controls"></button><div id="senses" role="group" aria-label="Senses"><button data-sense="camera" aria-pressed="false">Camera</button><button data-sense="mic" aria-pressed="false">Mic</button><button data-sense="sound" aria-pressed="false">Sound</button></div>
 <div id="mood" role="group" aria-label="Mood"><button data-mood="calm" aria-pressed="true">Calm</button><button data-mood="curious">Curious</button><button data-mood="playful">Playful</button><button data-mood="sleepy">Sleepy</button></div>
 <div id="do" role="group" aria-label="Actions"><button data-do="preen">Preen</button><button data-do="ruffle">Ruffle</button><button data-do="stretch">Stretch</button><button data-do="tilt">Head tilt</button><button data-do="hop">Hop</button><button data-do="flap">Flap</button><button data-do="chirp">Chirp</button><button data-do="nap">Nap</button></div>
 <div id="view" role="group" aria-label="View"><button data-view="body">Body</button><button data-view="face">Face</button><button data-view="left">Side</button><button data-view="back">Back</button></div></nav>

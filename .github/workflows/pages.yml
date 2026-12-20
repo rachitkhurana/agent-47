@@ -13,7 +13,7 @@ jobs:
       - run: npm ci
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
       - run: npm run build
-        env: { BASE: '/${{ github.event.repository.name }}/' }
+        env: { BASE: '/${{ github.event.repository.name }}/', GA_ID: "${{ github.repository == 'rachitkhurana/agent-47' && 'G-MD8NHKNRXS' || '' }}" }
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }

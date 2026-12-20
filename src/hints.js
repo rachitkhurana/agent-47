@@ -22,7 +22,7 @@ const HINTS = {
   camera: { say: 'She can’t see you yet', more: 'Turn on Camera below, then show her your hand.', done: 'There you are.', when: (s) => !s.camera },
   sound: { say: 'She has a lot to say', more: 'Turn on Sound below.', done: 'Now you can hear her.', when: (s) => !s.sound },
   look: { say: 'Drag to look around her', more: 'She doesn’t have a bad side.', done: 'See?', when: (s) => !s.ride },
-  nap: { say: 'Let her sleep for a while', more: 'Press Nap. Press it again to wake her.', done: 'Shh.', when: (s) => !s.ride },
+  nap: { say: 'Let her sleep for a while', more: 'Press Nap. Press it again to wake her.', phone: 'Swipe up below and press Nap.', done: 'Shh.', when: (s) => !s.ride },
 };
 const HOLD = { nibble: ['beak', 600], scritch: ['head', 700], stroke: ['chest', 900], foot: ['foot', 1600], ride: ['climb', 500], away: ['peek', 0] };   // a foot on the way to climbing is not a foot touch
 const STAY = 20000, REPLY = 3800, REST = [4000, 8000], FADE = 300;
@@ -46,7 +46,7 @@ export function makeHints({ reach, senses, camera, life }) {
     const s = state(), open = Object.keys(HINTS).filter((k) => !done.has(k) && HINTS[k].when(s)); let pool = open.filter((k) => k !== last); if (!pool.length) pool = open;
     if (s.touch && open.includes('hand')) pool = ['hand']; else if (open.includes('camera') && !last) pool = ['camera']; else if (s.ride) { const r = pool.filter((k) => k === 'peek' || k === 'home'); if (r.length) pool = r; }   // what makes sense first
     if (!pool.length) { if (ended || s.ride || !s.camera || Object.keys(HINTS).some((k) => k !== 'sound' && k !== 'camera' && !done.has(k) && !['talk', 'whistle'].includes(k))) return rest(t, 3000); ended = true; write('You know all her tricks now', 'Stay as long as you like.'); now = 'end'; }
-    else { now = pool[(Math.random() * pool.length) | 0]; write(HINTS[now].say, HINTS[now].more); }
+    else { now = pool[(Math.random() * pool.length) | 0]; write(HINTS[now].say, (innerWidth <= 760 && HINTS[now].phone) || HINTS[now].more); }
     if (!place()) return rest(t, 1500); if (now !== 'end') last = now; phase = 'show'; until = t + (now === 'end' ? 9000 : STAY); el.classList.add('on');
   }
 

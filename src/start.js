@@ -4,10 +4,11 @@ export const ASK = { camera: { width: 640, height: 480, frameRate: 30 }, mic: { 
 
 // Moves her aside while the first screen is up, then lets her glide to the middle.
 export function makeAside(camera) {
-  let k = 1, leaving = false;
-  return { go() { leaving = true; }, update(dt) {
-    if (!k) return; if (leaving) k = Math.max(0, k - dt / 0.9); if (!k) return camera.clearViewOffset();
-    const e = k * k * (3 - 2 * k), w = innerWidth, h = innerHeight, wide = w > 760; camera.setViewOffset(w, h, wide ? -0.15 * w * e : 0, wide ? 0 : 0.2 * h * e, w, h);
+  let k = 1, leaving = false, up = 0;
+  return { lift: 0, go() { leaving = true; }, update(dt) {                          // lift: pixels she moves up to make room for the phone sheet
+    const was = up; up += (this.lift - up) * (1 - Math.exp(-dt * 11)); if (Math.abs(this.lift - up) < 0.3) up = this.lift;
+    if (!k && !up) return was ? camera.clearViewOffset() : undefined; if (leaving) k = Math.max(0, k - dt / 0.9); if (!k && !up) return camera.clearViewOffset();
+    const e = k * k * (3 - 2 * k), w = innerWidth, h = innerHeight, wide = w > 760; camera.setViewOffset(w, h, wide ? -0.15 * w * e : 0, (wide ? 0 : 0.2 * h * e) + up, w, h);
   } };
 }
 

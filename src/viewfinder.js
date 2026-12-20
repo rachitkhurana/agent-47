@@ -7,7 +7,7 @@ export function makeViewfinder(sight, reach) {
   reach.on = true; bH.onclick = () => { reach.on = !reach.on; paint(); };
   const clear = (t) => { g.clearRect(0, 0, cv.width, cv.height); read.textContent = t; };
   const paint = () => {
-    box.hidden = !on; box.classList.toggle('closed', !view); bT.hidden = !view;
+    box.hidden = $('#tools').hidden = !on; box.classList.toggle('closed', !view); bT.hidden = !view;
     bV.textContent = view ? 'Hide camera' : 'Show camera'; bV.setAttribute('aria-expanded', view); bT.textContent = track ? 'Hide tracking' : 'Show tracking';
     bH.textContent = reach.on ? 'Hide hand' : 'Show hand';
     cv.hidden = read.hidden = !track; sight.wantPoints = on && view && track; clear('Looking for you');
