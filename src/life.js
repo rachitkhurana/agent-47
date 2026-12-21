@@ -6,6 +6,15 @@ const R = (a, b) => a + Math.random() * (b - a), pick = (a) => a[(Math.random() 
 const ease = (x) => { x = clamp(x, 0, 1); return x * x * x * (x * (6 * x - 15) + 10); };
 const bump = (t, a, b, c, d) => ease((t - a) / (b - a)) * (1 - ease((t - c) / (d - c)));   // up a..b, down c..d
 
+const back = (x) => { x = clamp(x, 0, 1) - 1; return 1 + 2 * x * x * x + x * x; };   // eases out with a small overshoot
+const sw = (x) => 0.5 - 0.5 * Math.cos(Math.PI * clamp(x, 0, 1));
+// One wingbeat at phase p (0 = top). Downstroke is the long, open half; on the way up the wrist folds early, the hand twists later (it trails the arm) and everything unfurls at the top.
+export const beat = (p, lo = -12, hi = 65, fo = 0.6, tw = -22) => {
+  p -= Math.floor(p); const arm = p < 0.58 ? sw(p / 0.58) : 1 - sw((p - 0.58) / 0.42), q = (p + 0.42) % 1, r = (p + 0.32) % 1;
+  const f = sw(q / 0.14) * (1 - sw((q - 0.3) / 0.14)), t = sw(r / 0.14) * (1 - sw((r - 0.34) / 0.14));
+  return { lift: hi + (lo - hi) * arm, fold: fo * f, twist: tw * t, spread: -0.16 * f };
+};
+
 // Critically damped follower: no overshoot unless asked for.
 class Spring {
   constructor(hz, damp = 1) { this.w = hz * 6.283; this.z = damp; this.x = 0; this.v = 0; }
@@ -35,15 +44,39 @@ const ACTIONS = {
       return { head: on, yaw: on * pos.to(s.yaw - Math.sign(s.yaw) * 10 * draw, dt), pitch: on * (pp.to(s.pitch - 9 * draw, dt) + nib * 1.6 * w), tilt: on * pt.to(s.tilt, dt), beak_open: on * nib * (0.22 + 0.2 * w), fluff: 0.32 * on, lean: 2 * on, spreadL: side > 0 ? 0.07 * on : 0, spreadR: side < 0 ? 0.07 * on : 0, blink: nib * 0.45 * on };
     } };
   },
-  stretch() {                                                                      // one wing down and back, tail fanned to that side
-    const S = pick(['L', 'R']), s = S === 'L' ? 1 : -1, T = R(3, 3.6);
-    return { T, f: (t) => { const e = bump(t, 0.2, 1.1, T - 1, T - 0.1); return { head: 0.6 * e, ['spread' + S]: 0.55 * e, ['lift' + S]: -16 * e, lean: -3 * e, roll: s * 5 * e, sway: -s * 0.14 * e, tail: -6 * e, tailYaw: s * 9 * e, pitch: -6 * e, yaw: -s * 12 * e }; } };
+  stretch() {                                                                      // one wing down and back with that leg, maybe the other side, maybe both up to finish
+    const S = pick(['L', 'R']), segs = []; let t0 = 0.2;
+    const add = (side, hold) => { const d = 1.05 + hold; segs.push({ side, t0, t1: t0 + d }); t0 += d + 0.1; };
+    add(S, R(0.9, 1.4)); if (Math.random() < 0.4) add(S === 'L' ? 'R' : 'L', R(0.8, 1.2)); if (Math.random() < 0.5) add(0, R(0.8, 1.1));
+    const T = t0 + 0.8;
+    return { T, f: (t) => {
+      const o = { head: 0, legL: 0, legR: 0 };
+      const add = (k, v) => { o[k] = (o[k] || 0) + v; };
+      for (const g of segs) {
+        if (t < g.t0 || t > g.t1 + 0.3) continue; const e = back((t - g.t0) / 0.55) * (1 - ease((t - g.t1 + 0.5) / 0.5)), s = g.side === 'L' ? 1 : -1;
+        if (g.side) { o.head = Math.max(o.head, 0.6 * e); add('spread' + g.side, 1.0 * e); add('lift' + g.side, -55 * e); add('sweep' + g.side, 55 * e); add('twist' + g.side, -10 * e); o['leg' + g.side] = e; add('lean', -3 * e); add('roll', s * 5 * e); add('sway', -s * 0.14 * e); add('tail', -6 * e); add('tailYaw', s * 9 * e); add('pitch', -6 * e); add('yaw', -s * 12 * e); }
+        else { add('lift', 66 * e); add('spread', 0.8 * e); add('fold', 0.25 * e); add('lean', 5 * e); add('pitch', -5 * e); add('crouch', -0.05 * e); add('tail', 4 * e); }
+      }
+      return o; } };
   },
-  shoulders() {                                                                    // both wings raised, folded, like a shrug
-    const T = 1.9; return { T, f: (t) => { const e = bump(t, 0.1, 0.7, 1.1, 1.8); return { lift: 34 * e, spread: 0.1 * e, lean: 5 * e, pitch: -5 * e, crouch: -0.05 * e }; } };
+  shoulders() {                                                                    // both wings up over the back, a shrug
+    const T = 1.9; return { T, f: (t) => { const e = back((t - 0.1) / 0.5) * (1 - ease((t - 1.15) / 0.55)); return { lift: 66 * e, spread: 0.8 * e, fold: 0.25 * e, lean: 5 * e, pitch: -5 * e, crouch: -0.05 * e }; } };
   },
-  flap() {
-    const T = 2.1; return { T, f: (t) => { const e = bump(t, 0.1, 0.4, 1.5, 2); return { spread: 0.95 * e, lift: e * (34 + 40 * Math.sin(t * 6.283 * 7)), lean: 5 * e, pitch: -6 * e, tail: -5 * e, crouch: 0.12 * e + 0.03 * e * Math.sin(t * 6.283 * 7) }; } };
+  flap() {                                                                         // exercise on the perch: one or two bursts of ~9 beats a second
+    const hz = R(8.2, 9.6), bursts = []; let s = 0.1;
+    for (let i = 0, n = Math.random() < 0.35 ? 2 : 1; i < n; i++) { const c = Math.round(R(i ? 0.5 : 1, i ? 0.9 : 1.6) * hz), e = s + 0.14 + (c - 0.42) / hz; bursts.push({ s, e, c: c - 0.42 }); s = e + R(0.45, 0.7); }
+    const T = bursts.at(-1).e + 0.9;
+    return { T, f: (t) => {
+      const g = bursts.findLast((b) => t >= b.s) || bursts[0], ph = clamp(hz * (t - g.s - 0.14), 0, g.c);
+      const arm = back((t - g.s) / 0.15) * (1 - ease((t - g.e) / 0.12)), op = ease((t - g.s) / 0.14) * (1 - ease((t - g.e - 0.04) / 0.2)), tuck = bump(t, g.e + 0.08, g.e + 0.16, g.e + 0.2, g.e + 0.34);
+      const L = beat(ph), Rr = beat(ph - 0.02, -10, 63), w = (b) => ({ lift: arm * b.lift, spread: op * (0.95 + b.spread), fold: arm * b.fold + 0.35 * tuck, twist: arm * b.twist });
+      const l = w(L), r = w(Rr), bob = op * Math.cos(6.283 * (ph - 0.29)), body = op, set = bump(t, g.e + 0.2, g.e + 0.3, g.e + 0.4, g.e + 0.7) * Math.sin((t - g.e) * 6.283 * 11);
+      return { liftL: l.lift, spreadL: l.spread, foldL: l.fold, twistL: l.twist, liftR: r.lift, spreadR: r.spread, foldR: r.fold, twistR: r.twist, lean: 5 * body, pitch: -6 * body, tail: -6 * body - 2 * bob * body, crouch: 0.1 * body + 0.028 * bob, shake: 1.5 * set, tailYaw: 3 * set, fluff: 0.04 * body };
+    } };
+  },
+  quiver() {                                                                       // wings barely lifted, a fast tremble
+    const T = R(0.8, 1.2), hz = R(15, 19);
+    return { T, f: (t) => { const e = bump(t, 0.08, 0.28, T - 0.25, T - 0.04), w = Math.sin(t * 6.283 * hz), v = Math.sin(t * 6.283 * hz * 0.5 + 1); return { lift: e * (14 + 3 * w), spread: e * (0.3 + 0.05 * Math.sin(t * 6.283 * hz + 1.3)), fold: e * 0.1, twist: e * 3 * w, lean: 2 * e, pitch: -3 * e, shake: 0.8 * e * v, tail: -1.5 * e + 0.8 * e * w, fluff: 0.05 * e }; } };
   },
   hop(life) {                                                                      // a sideways hop along the perch
     const from = life.x, dir = Math.abs(from) > 1.2 ? -Math.sign(from) : pick([-1, 1]), to = clamp(from + dir * R(1, 2), -2.4, 2.4), T = 0.75;
@@ -81,7 +114,7 @@ export const ACTION_NAMES = Object.keys(ACTIONS);
 const HABITS = {
   calm: { preen: 5, tilt: 2.5, ruffle: 1.2, stretch: 1, shoulders: 0.8, hop: 0.8, chirp: 1.5 },
   curious: { tilt: 6, hop: 2.5, chirp: 2.5, preen: 1, ruffle: 0.6 },
-  playful: { hop: 5, chirp: 4, tilt: 3, flap: 1.4, ruffle: 1 },
+  playful: { hop: 5, chirp: 4, tilt: 3, flap: 1.4, quiver: 0.5, ruffle: 1 },
   sleepy: { preen: 1.2, ruffle: 0.7, shoulders: 0.5, nap: 1 },
 };
 const PACE = { calm: [4, 10], curious: [2.2, 6], playful: [1.4, 4], sleepy: [8, 18] };     // seconds between actions
@@ -142,7 +175,7 @@ export class Life {
       const k = 1 - ease((now - this.leftAt) / 0.28);
       if (k > 0) { a = { ...a }; for (const n in this.left) a[n] = (a[n] || 0) + this.left[n] * k; } else this.left = null;
     }
-    this.last = a;
+    this.last = a; this.legK = { L: a.legL || 0, R: a.legR || 0 };
     const head = clamp(a.head || 0, 0, 1);
     if (this.gaze && this.held && !this.chase && Math.hypot(this.gaze.yaw - this.held.yaw, this.gaze.pitch - this.held.pitch) > 6 && now > this.t0 + this.dur + 0.12) { this.chase = true; this.nextGlance = Math.min(this.nextGlance, now + R(0.04, 0.16)); }   // follows you in small flicks
     if (now > this.nextGlance) { if (head < 0.3) this.think(); else this.nextGlance = now + 0.3; }

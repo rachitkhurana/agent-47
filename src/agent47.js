@@ -54,6 +54,7 @@ $('#senses').onclick = (e) => { const n = e.target.dataset.sense; if (n && !e.ta
 const hints = makeHints({ reach, senses, camera, life }); controls.addEventListener('start', () => hints.did('look')); window.agent47.hints = hints;
 const query = new URLSearchParams(location.search), plain = query.has('mind') || query.has('plain');   // ?plain: no first screen or hints, for the tools
 if (query.has('mind')) (await import('./mind-panel.js')).openMind(life);
+if (query.has('wings')) (await import('./wing-panel.js')).openWings(life);
 for (const h of Object.values(reach.hands)) h.g.visible = true; renderer.render(scene, camera); for (const h of Object.values(reach.hands)) h.g.visible = false;   // prepares the hands now, so she never stutters when yours appears
 document.body.classList.add('ready');
 if (plain) { $('#start').remove(); document.body.classList.add('in'); aside.go(); aside.update(9); }

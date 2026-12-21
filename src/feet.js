@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { beat } from './life.js';
 
 // Her feet. Touch one and she puts it on top of your finger; offer a finger at her lower belly and she steps up, one foot and then the other, and rides on it.
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), M = () => new T.Matrix4(), smooth = T.MathUtils.smoothstep, clamp = T.MathUtils.clamp, D = T.MathUtils.DEG2RAD, UP = V(0, 1, 0);
@@ -49,7 +50,7 @@ export function makeFeet(scene, bird, life, solid, thick, camera) {
     if (h?.on) finger(h, dt);
     // is it at a foot, or at her lower belly?
     let foot = null, gap = 1, belly = false; if (h?.on) F.pts.forEach((p, i) => { if (i < 3) return; for (const f of feet) { const g = p.distanceTo(b.set(f.rest.x + life.x * 0.01, 0.001, 0.006)) - thick; if (g < gap) { gap = g; foot = f; } } if (p.y > 0.009 && p.y < 0.038 && p.z > 0.004 && Math.abs(p.x - life.x * 0.01) < 0.03 && solid.body.at(p) - solid.puff - thick < 0.009) belly = true; });
-    const atFoot = gap < 0.011 && !belly, free = !['startle', 'nibble', 'scritch', 'nap', 'flap', 'hop'].includes(life.act?.name) && !life.bite;
+    const atFoot = gap < 0.011 && !belly, free = !['startle', 'nibble', 'scritch', 'nap', 'flap', 'quiver', 'hop'].includes(life.act?.name) && !life.bite;
 
     if (api.mode === 'perch') {
       if (!armed && !belly && gap > 0.022) armed = true; hold = armed && wait < 0 && free && (atFoot || belly) && F.speed < 0.25 ? hold + dt : 0;
@@ -98,7 +99,7 @@ export function makeFeet(scene, bird, life, solid, thick, camera) {
     b.copy(skull).applyMatrix4(B.head.o.matrixWorld); const look = c.copy(camera.position).sub(b), wink = api.mode === 'exit' ? 5 * Math.sin(exit.t * 3.1) : 0; life.peek = { k: peek, yaw: clamp(wrap(Math.atan2(look.x, look.z) / D - api.yaw), -85, 85), pitch: clamp(-Math.atan2(look.y, Math.hypot(look.x, look.z)) / D, -25, 25), tilt: flat ? 24 * inX + wink : 12 * Math.sin(since * 2.2) };
     // weight goes to the foot she stands on; wings open when you move fast
     const lift = api.mode === 'foot' ? -first.s : 0, flap = api.mode === 'fly' ? bumpy(flight.t / flight.T) : 0, wob = api.mode === 'ride' ? smooth(F.speed, 0.18, 0.7) : 0, climb = api.mode === 'climb' || api.mode === 'down' ? Math.sin(Math.PI * body) : 0;
-    ease2('sway', lift * 0.3, dt); ease2('roll', lift * 3 + 27 * peek * flat * inX, dt); ease2('lean', (api.mode === 'foot' ? 5 : 0) + climb * 14 + wob * 6 + 24 * peek * flat * inZ + (flight?.back ? 14 * flap : 0), dt, 9); ease2('tail', -climb * 5 + wob * 8, dt); ease2('crouch', -0.12 * climb - 0.1 * wob, dt); ease2('spread', 0.3 * wob + 0.16 * climb + 0.9 * flap, dt, 16); extra.lift = flap * (34 + 42 * Math.sin(since * 6.283 * 13)) + wob * 12 * extra.spread;
+    ease2('sway', lift * 0.3, dt); ease2('roll', lift * 3 + 27 * peek * flat * inX, dt); ease2('lean', (api.mode === 'foot' ? 5 : 0) + climb * 14 + wob * 6 + 24 * peek * flat * inZ + (flight?.back ? 14 * flap : 0), dt, 9); ease2('tail', -climb * 5 + wob * 8, dt); ease2('crouch', -0.12 * climb - 0.1 * wob, dt); ease2('spread', 0.3 * wob + 0.16 * climb + 0.9 * flap, dt, 16); { const w = beat(since * 12, -25, 50, 0.65, -24); extra.lift = flap * w.lift + wob * 12 * extra.spread; extra.fold = flap * w.fold; extra.twist = flap * w.twist; extra.spreadL = extra.spreadR = flap * w.spread; }
 
     // and her legs
     active += ((api.busy || feet.some((f) => f.t < 1) ? 1 : 0) - active) * (1 - Math.exp(-dt * 10)); root.updateMatrixWorld(true); still.copy(root.matrixWorld).multiply(root0); const S = a, A = b, hipNow = m2.copy(hip.matrixWorld).multiply(hip0), rootNow = M().copy(still), toRoot = M().copy(root.matrixWorld).invert();
@@ -106,6 +107,7 @@ export function makeFeet(scene, bird, life, solid, thick, camera) {
       f.t = Math.min(1, f.t + dt / (f.on === 'air' ? 0.16 : STEP)); anchor(f, P); const k = ease(f.t), arc = Math.sin(Math.PI * k);
       f.pos.copy(f.from.pos).lerp(P.pos, k); f.pos.y += arc * (f.on === 'air' ? 0 : 0.009); f.pos.z -= arc * (api.mode === 'foot' ? 0.004 : 0); f.q.copy(f.from.q).slerp(P.q, k); f.grip = f.from.grip + (P.grip - f.from.grip) * k; f.open = f.on === 'air' ? 0.8 : arc;
       if (f.t >= 1) { f.pos.copy(P.pos); f.q.copy(P.q); }
+      const lk = life.legK?.[f.S] || 0; if (lk) { f.pos.z -= 0.015 * lk; f.pos.y += 0.006 * lk; f.grip *= 1 - lk; f.open = Math.max(f.open, 0.9 * lk); }   // that leg stretches back with the wing
       const W = M().compose(f.pos, f.q, V(1, 1, 1)); f.foot.matrix.copy(toRoot).multiply(W).multiply(f.foot0); f.foot.matrixWorldNeedsUpdate = true;
       for (const n of [1, 2, 3, 4]) { const front = n === 2 || n === 3 ? 1 : -1, t = B['toe' + n + f.S]; q.setFromAxisAngle(V(1, 0, 0), front * D * (f.grip * 24 - f.open * 26)); t.o.quaternion.copy(t.w).invert().premultiply(t.q0).multiply(q).multiply(t.w); }
       // the leg reaches from under her feathers to wherever the foot is
