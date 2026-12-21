@@ -10,6 +10,7 @@ import { makeViewfinder } from './viewfinder.js';
 import { makeAside, openStart } from './start.js';
 import { makeHints } from './hints.js';
 import { makeSheet } from './sheet.js';
+import { makeShare } from './share.js';
 
 const stage = makeStage(document.querySelector('#c')), { scene, camera, renderer, controls } = stage;
 const told = document.querySelector('#go'), { bird } = await loadBird(scene, undefined, (k) => (told.textContent = k < 1 ? `Waking her up ${Math.round(k * 100)}%` : 'Waking her up')), life = new Life(makeRig(bird));
@@ -51,7 +52,7 @@ async function turnOn(n, stream) {                                              
 }
 function turnOff(n) { senses[n].stop(); senses[n].ready = false; button(n).setAttribute('aria-pressed', false); if (n === 'camera') { finder.close(); life.release(); life.mimic = 0; } say(n === 'sound' ? 'Sound off' : `${button(n).textContent} off`); }
 $('#senses').onclick = (e) => { const n = e.target.dataset.sense; if (n && !e.target.disabled) senses[n].ready ? turnOff(n) : turnOn(n); };
-const hints = makeHints({ reach, senses, camera, life }); controls.addEventListener('start', () => hints.did('look')); window.agent47.hints = hints;
+const hints = makeHints({ reach, senses, camera, life }); controls.addEventListener('start', () => hints.did('look')); window.agent47.hints = hints; window.agent47.share = makeShare({ stage, bird, life, reach, hints });
 const query = new URLSearchParams(location.search), plain = query.has('mind') || query.has('plain');   // ?plain: no first screen or hints, for the tools
 if (query.has('mind')) (await import('./mind-panel.js')).openMind(life);
 for (const h of Object.values(reach.hands)) h.g.visible = true; renderer.render(scene, camera); for (const h of Object.values(reach.hands)) h.g.visible = false;   // prepares the hands now, so she never stutters when yours appears
